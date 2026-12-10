@@ -104,8 +104,20 @@ Was sich ändert und was du wissen musst:
   LokalDesk, auch wenn LokalDesk abstürzt. Wechselst du das Netzwerk, schaltet sich die Freigabe aus.
 - LokalDesk lädt `cloudflared` nie selbst herunter und aktualisiert es nicht.
 
-Stand der Prüfung: Die Server-Seite ist mit einem nachgestellten Tunnel getestet (Tests in
-`ServerIntegrationTests`). Ein echter Tunnel zu Cloudflare wurde noch nicht aufgebaut.
+Stand der Prüfung (10.12.2026, cloudflared 2026.12.0): mit einem echten Tunnel getestet. Die Seite
+kam per HTTPS, falsche PIN, richtige PIN und Bestätigung am PC funktionierten, Bild und
+Mausbewegung liefen über den Tunnel (rund 7 Bilder pro Sekunde bei 2880×1800). Nach dem Entfernen
+des Häkchens war die Verbindung getrennt, `cloudflared` beendet und die Adresse tot. Wird
+LokalDesk hart beendet, beendet Windows `cloudflared` mit. Der Lauf lässt sich wiederholen:
+
+```powershell
+.\tests\e2e-internet.ps1
+```
+
+Achtung: Das Skript schaltet die Freigabe selbst ein und bestätigt die Rückfrage der App.
+
+Noch nicht geprüft: ein echter Browser auf einem zweiten Gerät in einem anderen Netz (der Test
+lief von diesem PC aus über Cloudflare und zurück) und die Tastatur über den Tunnel.
 
 ## Bekannte Schwächen
 
@@ -194,6 +206,7 @@ src/LokalDesk          WPF-Fenster, Bildschirmaufnahme (GDI), JPEG-Kodierung, Ei
 tests/LokalDesk.Tests          Tests für Core und Server
 tests/LokalDesk.WindowsTests   Tests für Aufnahme und Kodierung
 tests/e2e.ps1                  Prüflauf mit der fertigen .exe
+tests/e2e-internet.ps1         Prüflauf der Internet-Freigabe mit einem echten Tunnel
 tools/get-cloudflared.ps1      lädt cloudflared für die Internet-Freigabe
 tools/make-icon.ps1            erzeugt das Symbol der App
 docs/                          diese Datei und die Bilder fürs README

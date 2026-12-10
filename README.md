@@ -87,7 +87,8 @@ LokalDesk ist eine erste Version. Das solltest du wissen:
   Smart App Control startet sie gar nicht.
 - Auf sehr hoch aufgelösten Bildschirmen ist das Bild eher gemächlich (rund 10 Bilder pro Sekunde).
 - Übertragen wird nur der Hauptmonitor, ohne Ton, ohne Dateien, ohne Zwischenablage.
-- Die Internet-Freigabe ist neu und wurde noch nicht mit einem echten Tunnel erprobt.
+- Die Internet-Freigabe ist neu. Sie ist mit einem echten Tunnel getestet, aber noch nicht mit
+  einem zweiten Gerät von unterwegs.
 
 Alle Details zu Sicherheit, Grenzen, Tests und Aufbau stehen in
 [docs/TECHNIK.md](docs/TECHNIK.md).

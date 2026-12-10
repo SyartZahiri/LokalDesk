@@ -39,7 +39,8 @@
         <!-- Internet-Freigabe: aus, solange sie niemand einschaltet, und bei jedem Start wieder aus -->
         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
             <CheckBox x:Name="InternetBox" Content="Über das Internet freigeben" VerticalAlignment="Center"
-                      Click="InternetBox_Click" AutomationProperties.AutomationId="InternetBox" />
+                      Checked="InternetBox_Changed" Unchecked="InternetBox_Changed"
+                      AutomationProperties.AutomationId="InternetBox" />
             <TextBlock x:Name="InternetText" Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
                        Foreground="{StaticResource Muted}" AutomationProperties.AutomationId="InternetText" />
         </StackPanel>

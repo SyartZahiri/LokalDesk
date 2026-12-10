@@ -33,6 +33,7 @@ public partial class MainWindow : Window
 
     private LanServer? _server;
     private CloudflareTunnel? _tunnel;
+    private bool _syncingInternetBox; // das Häkchen wird gerade vom Programm gesetzt, nicht von dir
     private GlobalHotkey? _hotkey;
     private ApprovalDialog? _approval;
     private FirewallState _firewall = FirewallState.Unknown;
@@ -256,7 +257,7 @@ public partial class MainWindow : Window
 
         var idle = session is null && pending is null && !_busy && _initialized;
         var tunnelOn = _tunnel is not null;
-        InternetBox.IsChecked = tunnelOn;
+        SetInternetBox(tunnelOn);
         // Einschalten nur in Ruhe, ausschalten jederzeit.
         InternetBox.IsEnabled = _initialized && !_busy && server is not null && (idle || tunnelOn);
         InternetText.Text = !tunnelOn
@@ -407,8 +408,22 @@ public partial class MainWindow : Window
         }
     }
 
-    private void InternetBox_Click(object sender, RoutedEventArgs e)
+    private void SetInternetBox(bool value)
     {
+        _syncingInternetBox = true;
+        InternetBox.IsChecked = value;
+        _syncingInternetBox = false;
+    }
+
+    // Reagiert auf das Häkchen selbst, nicht auf den Mausklick: So wirkt es auch mit Tastatur
+    // und mit Bedienhilfen wie einem Bildschirmleser.
+    private void InternetBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_syncingInternetBox || _closed)
+        {
+            return;
+        }
+
         if (InternetBox.IsChecked != true)
         {
             StopTunnel("Internet-Freigabe beendet.");
@@ -416,9 +431,15 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Das Häkchen bleibt erst stehen, wenn der Tunnel wirklich gestartet ist.
-        InternetBox.IsChecked = false;
-        if (_server is null || _tunnel is not null)
+        // Das Häkchen bleibt erst stehen, wenn der Tunnel wirklich gestartet ist. Die Rückfrage
+        // kommt nach diesem Ereignis, damit ein Dialog die Bedienung nicht mittendrin anhält.
+        SetInternetBox(false);
+        Dispatcher.BeginInvoke(new Action(AskAndStartTunnel));
+    }
+
+    private void AskAndStartTunnel()
+    {
+        if (_closed || _server is null || _tunnel is not null || _manager.Session is not null || _manager.Pending is not null)
         {
             return;
         }
