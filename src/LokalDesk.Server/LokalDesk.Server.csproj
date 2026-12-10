@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Webserver, WebSocket-Protokoll und Browser-Seite. Dieses Projekt enthält nichts
+    Windows-Spezifisches: Bildschirm, Bildkodierung und Eingabe kommen über Schnittstellen herein.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Kestrel und WebSockets kommen aus dem ASP.NET-Core-Framework, nicht aus Zusatzpaketen. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\LokalDesk.Core\LokalDesk.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Die Browser-Seite steckt in der Assembly. Es gibt keine losen Dateien. -->
+    <EmbeddedResource Include="Page\index.html" LogicalName="page.index.html" />
+    <EmbeddedResource Include="Page\invalid.html" LogicalName="page.invalid.html" />
+  </ItemGroup>
+
+</Project>

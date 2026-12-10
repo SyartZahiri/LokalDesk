@@ -1,0 +1,19 @@
+<Window x:Class="LokalDesk.Ui.BannerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="LokalDesk – Sitzung läuft" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" ShowActivated="False"
+        SizeToContent="WidthAndHeight" WindowStartupLocation="Manual"
+        FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
+    <Border Background="#4CC2FF" CornerRadius="0,0,10,10" Padding="16,8,10,8" MouseLeftButtonDown="Border_MouseLeftButtonDown">
+        <StackPanel Orientation="Horizontal">
+            <Ellipse Width="10" Height="10" Fill="#00243A" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBlock x:Name="MessageText" Foreground="#00243A" FontWeight="SemiBold" VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="BannerText" />
+            <TextBlock x:Name="HotkeyText" Foreground="#0B4A6F" VerticalAlignment="Center" Margin="14,0,0,0" />
+            <Button x:Name="EndButton" Content="Beenden" Margin="16,0,0,0" Padding="14,5" FontWeight="SemiBold"
+                    Background="White" Foreground="#005A8C" BorderBrush="White" Click="EndButton_Click"
+                    Focusable="False" AutomationProperties.AutomationId="BannerEndButton" />
+        </StackPanel>
+    </Border>
+</Window>

@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="referrer" content="no-referrer">
+<title>LokalDesk</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2032%2032%27%3E%3Crect%20width%3D%2732%27%20height%3D%2732%27%20rx%3D%277%27%20fill%3D%27%234cc2ff%27%2F%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%2300243a%27%20stroke-width%3D%272.5%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%276%27%20y%3D%278%27%20width%3D%2720%27%20height%3D%2713%27%20rx%3D%272%27%2F%3E%3Cpath%20d%3D%27M16%2021v4M12%2025h8%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+<style nonce="__NONCE__">
+  :root { color-scheme: dark; --bg: #101418; --card: #1b2128; --line: #2c353f; --text: #e9edf1;
+          --muted: #a9b4bf; --accent: #4cc2ff; --accent-text: #00243a; --bad: #ff7a7a; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; }
+
+  .center { min-height: 100%; display: grid; place-items: center; padding: 1.5rem; }
+  .card { width: 100%; max-width: 24rem; padding: 2rem; border-radius: 14px; background: var(--card);
+          border: 1px solid var(--line); }
+  h1 { margin: 0 0 .5rem; font-size: 1.4rem; font-weight: 600; }
+  .lead { margin: 0 0 1.25rem; color: var(--muted); }
+  label { display: block; margin: 1rem 0 .35rem; font-size: .9rem; color: var(--muted); }
+  input { width: 100%; padding: .7rem .8rem; border-radius: 8px; border: 1px solid var(--line);
+          background: #12171c; color: var(--text); font: inherit; }
+  input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #pin { font-size: 1.5rem; letter-spacing: .35em; text-align: center; font-variant-numeric: tabular-nums; }
+  .primary { width: 100%; margin-top: 1.5rem; padding: .8rem; border: 0; border-radius: 8px; cursor: pointer;
+             background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600; }
+  .primary:disabled { opacity: .55; cursor: default; }
+  #msg { min-height: 1.5em; margin: 1rem 0 0; color: var(--bad); }
+  .spinner { width: 2.2rem; height: 2.2rem; margin: 0 0 1rem; border-radius: 50%;
+             border: 3px solid var(--line); border-top-color: var(--accent); animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+  #viewer { position: fixed; inset: 0; display: flex; flex-direction: column; background: #000; }
+  #bar { flex: none; display: flex; align-items: center; gap: .4rem; padding: .35rem .5rem;
+         background: #171c22; border-bottom: 1px solid var(--line); overflow-x: auto; white-space: nowrap; }
+  #bar button { flex: none; padding: .35rem .7rem; border-radius: 6px; border: 1px solid var(--line);
+                background: #232b34; color: var(--text); font: inherit; font-size: .85rem; cursor: pointer; }
+  #bar button:hover { background: #2d3742; }
+  #bar .leave { border-color: #6b3030; background: #3a1f1f; }
+  #bar .sep { flex: none; width: 1px; height: 1.3rem; margin: 0 .25rem; background: var(--line); }
+  #info { margin-left: auto; padding: 0 .4rem; color: var(--muted); font-size: .8rem;
+          font-variant-numeric: tabular-nums; }
+  #stage { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+  #screen { display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+</style>
+</head>
+<body>
+
+<div id="login" class="center">
+  <main class="card">
+    <h1>LokalDesk</h1>
+    <p class="lead">Gib deinen Namen ein und die PIN, die dir durchgegeben wurde.</p>
+    <form id="form" autocomplete="off">
+      <label for="name">Dein Name</label>
+      <input id="name" name="name" maxlength="40" required autocomplete="off" spellcheck="false">
+      <label for="pin">PIN (6 Ziffern)</label>
+      <input id="pin" name="pin" inputmode="numeric" maxlength="6" required autocomplete="off">
+      <button id="go" class="primary" type="submit">Verbinden</button>
+    </form>
+    <p id="msg" role="alert"></p>
+  </main>
+</div>
+
+<div id="wait" class="center" hidden>
+  <main class="card">
+    <div class="spinner"></div>
+    <h1>Warte auf Bestätigung</h1>
+    <p class="lead">Am anderen PC muss der Zugriff jetzt erlaubt werden. Lass dieses Fenster offen.</p>
+  </main>
+</div>
+
+<div id="viewer" hidden>
+  <div id="bar">
+    <button id="bFull" type="button" tabindex="-1">Vollbild</button>
+    <span class="sep"></span>
+    <button id="bWin" type="button" tabindex="-1" title="Öffnet das Startmenü am anderen PC">Windows-Taste</button>
+    <button id="bAltTab" type="button" tabindex="-1" title="Wechselt am anderen PC zum vorherigen Fenster">Alt+Tab</button>
+    <button id="bAltF4" type="button" tabindex="-1" title="Schliesst am anderen PC das aktive Fenster">Alt+F4</button>
+    <button id="bEsc" type="button" tabindex="-1">Esc</button>
+    <span class="sep"></span>
+    <button id="bLeave" class="leave" type="button" tabindex="-1">Trennen</button>
+    <span id="info"></span>
+  </div>
+  <div id="stage"><canvas id="screen" width="16" height="9"></canvas></div>
+</div>
+
+<div id="done" class="center" hidden>
+  <main class="card">
+    <h1 id="doneTitle">Sitzung beendet</h1>
+    <p id="doneMsg" class="lead"></p>
+  </main>
+</div>
+
+<script nonce="__NONCE__">
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const views = { login: $('login'), wait: $('wait'), viewer: $('viewer'), done: $('done') };
+  const form = $('form'), nameBox = $('name'), pinBox = $('pin'), go = $('go'), msg = $('msg');
+  const canvas = $('screen'), stage = $('stage'), info = $('info');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  const path = location.pathname.replace(/\/+$/, '');
+  // Über die Internet-Freigabe kommt die Seite per HTTPS, dann muss auch der WebSocket verschlüsselt sein.
+  const socketUrl = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + path + '/ws';
+
+  let ws = null;
+  let active = false;   // Sitzung läuft
+  let finished = false; // Endzustand erreicht
+  let frames = 0;
+
+  function show(name) {
+    for (const key in views) views[key].hidden = key !== name;
+  }
+
+  function send(obj) {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+  }
+
+  function finish(title, text) {
+    if (finished) return;
+    finished = true;
+    active = false;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    $('doneTitle').textContent = title;
+    $('doneMsg').textContent = text;
+    show('done');
+    try { if (ws) ws.close(); } catch (e) { /* schon zu */ }
+  }
+
+  // ---------- Anmeldung ----------
+
+  pinBox.addEventListener('input', () => {
+    pinBox.value = pinBox.value.replace(/\D/g, '').slice(0, 6);
+  });
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const name = nameBox.value.trim();
+    const pin = pinBox.value;
+    if (!name) { msg.textContent = 'Bitte gib deinen Namen ein.'; nameBox.focus(); return; }
+    if (!/^\d{6}$/.test(pin)) { msg.textContent = 'Die PIN hat 6 Ziffern.'; pinBox.focus(); return; }
+    msg.textContent = '';
+    go.disabled = true;
+    const hello = () => send({ t: 'hello', name, pin });
+    if (ws && ws.readyState === WebSocket.OPEN) hello(); else connect(hello);
+  });
+
+  function connect(onOpen) {
+    try {
+      ws = new WebSocket(socketUrl);
+    } catch (e) {
+      finish('Keine Verbindung', 'Der andere PC ist nicht erreichbar.');
+      return;
+    }
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = onOpen;
+    ws.onmessage = onMessage;
+    ws.onclose = () => {
+      if (finished) return;
+      if (active) finish('Sitzung beendet', 'Die Verbindung wurde getrennt.');
+      else finish('Dieser Link ist nicht gültig',
+        'Er ist abgelaufen, wurde schon benutzt oder der andere PC ist nicht erreichbar. Bitte lass dir einen neuen Link und eine neue PIN geben.');
+    };
+  }
+
+  function onMessage(ev) {
+    if (typeof ev.data !== 'string') { drawFrame(ev.data); return; }
+    let m;
+    try { m = JSON.parse(ev.data); } catch (e) { return; }
+    switch (m.t) {
+      case 'pin_wrong':
+        go.disabled = false;
+        pinBox.value = '';
+        if (m.left > 0) {
+          msg.textContent = 'Die PIN stimmt nicht. Noch ' + m.left + (m.left === 1 ? ' Versuch.' : ' Versuche.');
+          pinBox.focus();
+        } else {
+          finish('Link gesperrt', 'Die PIN wurde zu oft falsch eingegeben. Bitte lass dir einen neuen Link und eine neue PIN geben.');
+        }
+        break;
+      case 'name':
+        go.disabled = false;
+        msg.textContent = 'Bitte gib einen Namen mit höchstens 40 Zeichen ein.';
+        nameBox.focus();
+        break;
+      case 'invalid':
+        finish('Dieser Link ist nicht gültig', 'Er ist abgelaufen oder wurde schon benutzt. Bitte lass dir einen neuen Link und eine neue PIN geben.');
+        break;
+      case 'waiting':
+        show('wait');
+        break;
+      case 'denied':
+        finish('Zugriff abgelehnt', 'Die Anfrage wurde am anderen PC abgelehnt oder abgebrochen.');
+        break;
+      case 'start':
+        startSession();
+        break;
+      case 'ping':
+        send({ t: 'pong' });
+        break;
+      case 'end':
+        finish('Sitzung beendet', m.r === 'host' ? 'Die Sitzung wurde am anderen PC beendet.' : 'Die Verbindung wurde getrennt.');
+        break;
+    }
+  }
+
+  // ---------- Bild ----------
+
+  async function drawFrame(buffer) {
+    try {
+      const blob = new Blob([buffer], { type: 'image/jpeg' });
+      let image, close = null;
+      if (window.createImageBitmap) {
+        image = await createImageBitmap(blob);
+        close = () => image.close();
+      } else {
+        image = await loadImage(blob);
+      }
+      const w = image.width, h = image.height;
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        fit();
+      }
+      ctx.drawImage(image, 0, 0);
+      if (close) close();
+      frames++;
+    } catch (e) {
+      // Ein kaputtes Bild wird übersprungen, das nächste kommt gleich.
+    } finally {
+      // Bestätigung: erst jetzt schickt der PC das nächste Bild.
+      send({ t: 'ack' });
+    }
+  }
+
+  function loadImage(blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Bild')); };
+      img.src = url;
+    });
+  }
+
+  function fit() {
+    const box = stage.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const scale = Math.min(box.width / canvas.width, box.height / canvas.height);
+    canvas.style.width = Math.max(1, Math.floor(canvas.width * scale)) + 'px';
+    canvas.style.height = Math.max(1, Math.floor(canvas.height * scale)) + 'px';
+  }
+
+  function startSession() {
+    active = true;
+    show('viewer');
+    fit();
+    setInterval(() => {
+      if (active) info.textContent = frames + ' Bilder/s';
+      frames = 0;
+    }, 1000);
+  }
+
+  window.addEventListener('resize', fit);
+  document.addEventListener('fullscreenchange', () => {
+    $('bFull').textContent = document.fullscreenElement ? 'Vollbild verlassen' : 'Vollbild';
+    fit();
+  });
+
+  // ---------- Maus ----------
+
+  const clamp01 = v => Math.min(1, Math.max(0, v));
+  const round5 = v => Math.round(v * 100000) / 100000;
+
+  function position(e) {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: round5(clamp01((e.clientX - r.left) / r.width)),
+      y: round5(clamp01((e.clientY - r.top) / r.height))
+    };
+  }
+
+  let pendingMove = null, moveScheduled = false;
+
+  function flushMove() {
+    moveScheduled = false;
+    if (pendingMove && active) send({ t: 'mm', x: pendingMove.x, y: pendingMove.y });
+    pendingMove = null;
+  }
+
+  // Der Browser meldet «gedrückt» nur für die erste und «losgelassen» nur für die letzte
+  // Maustaste. Werden mehrere gleichzeitig gehalten, kommen die Wechsel dazwischen als
+  // Bewegung an. Darum wird bei jedem Ereignis der ganze Tastenzustand (buttons) abgeglichen.
+  // Bit im Browser -> Tastennummer: 1 links (0), 2 rechts (2), 4 Mitte (1), 8 zurück (3), 16 vor (4).
+  const buttonBits = [[1, 0], [2, 2], [4, 1], [8, 3], [16, 4]];
+  let heldButtons = 0;
+
+  function syncButtons(e) {
+    const now = e.buttons & 31;
+    if (now === heldButtons) return false;
+    const p = position(e);
+    for (const [bit, button] of buttonBits) {
+      if ((now & bit) && !(heldButtons & bit)) send({ t: 'md', b: button, x: p.x, y: p.y });
+      if (!(now & bit) && (heldButtons & bit)) send({ t: 'mu', b: button, x: p.x, y: p.y });
+    }
+    heldButtons = now;
+    return true;
+  }
+
+  canvas.addEventListener('pointermove', e => {
+    if (!active) return;
+    if (syncButtons(e)) { pendingMove = null; return; }
+    pendingMove = position(e);
+    if (!moveScheduled) { moveScheduled = true; requestAnimationFrame(flushMove); }
+  });
+
+  canvas.addEventListener('pointerdown', e => {
+    if (!active) return;
+    e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* nicht schlimm */ }
+    pendingMove = null;
+    syncButtons(e);
+  });
+
+  canvas.addEventListener('pointerup', e => {
+    if (!active) return;
+    e.preventDefault();
+    pendingMove = null;
+    syncButtons(e);
+  });
+
+  canvas.addEventListener('pointercancel', () => {
+    heldButtons = 0;
+    if (active) send({ t: 'ra' });
+  });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('dragstart', e => e.preventDefault());
+
+  canvas.addEventListener('wheel', e => {
+    if (!active) return;
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1;
+    const p = position(e);
+    send({ t: 'mw', x: p.x, y: p.y, dx: Math.round(e.deltaX * unit), dy: Math.round(e.deltaY * unit) });
+  }, { passive: false });
+
+  // ---------- Tastatur ----------
+  // Übertragen wird die physische Taste (code), nicht das Zeichen. So bestimmt das
+  // Tastaturlayout des gesteuerten PCs, was getippt wird.
+
+  window.addEventListener('keydown', e => {
+    if (!active || !e.code) return;
+    e.preventDefault();
+    send({ t: 'kd', c: e.code });
+  }, true);
+
+  window.addEventListener('keyup', e => {
+    if (!active || !e.code) return;
+    e.preventDefault();
+    send({ t: 'ku', c: e.code });
+  }, true);
+
+  // Verliert das Fenster den Fokus, kommt das Loslassen einer Taste nie an.
+  // Darum dann alles loslassen, damit am anderen PC nichts hängen bleibt.
+  function releaseAll() { heldButtons = 0; if (active) send({ t: 'ra' }); }
+  window.addEventListener('blur', releaseAll);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+
+  function tap(codes) {
+    for (const c of codes) send({ t: 'kd', c });
+    for (const c of codes.slice().reverse()) send({ t: 'ku', c });
+  }
+
+  function barButton(id, action) {
+    const button = $(id);
+    button.addEventListener('mousedown', e => e.preventDefault()); // Fokus bleibt beim Bild
+    button.addEventListener('click', () => { action(); button.blur(); });
+  }
+
+  barButton('bWin', () => tap(['MetaLeft']));
+  barButton('bAltTab', () => tap(['AltLeft', 'Tab']));
+  barButton('bAltF4', () => tap(['AltLeft', 'F4']));
+  barButton('bEsc', () => tap(['Escape']));
+  barButton('bFull', () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else views.viewer.requestFullscreen().catch(() => {});
+  });
+  barButton('bLeave', () => {
+    send({ t: 'ra' });
+    send({ t: 'bye' });
+    finish('Sitzung beendet', 'Du hast die Verbindung getrennt.');
+  });
+
+  window.addEventListener('beforeunload', e => {
+    if (active) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  nameBox.focus();
+})();
+</script>
+</body>
+</html>
