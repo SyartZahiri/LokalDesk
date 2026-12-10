@@ -73,11 +73,19 @@ Bestätigung bleiben nötig, und die Freigabe ist nach jedem Start wieder aus.
 
 Du brauchst Windows 10 oder 11 und das [.NET SDK](https://dotnet.microsoft.com/download) ab Version 8.
 
+Entweder das Skript ausführen:
+
 ```powershell
 .\build.ps1
 ```
 
-Danach liegt die fertige App unter `publish\LokalDesk.exe`.
+oder direkt diesen Befehl:
+
+```powershell
+dotnet publish src\LokalDesk\LokalDesk.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish
+```
+
+Beides ergibt dasselbe. Danach liegt die fertige App unter `publish\LokalDesk.exe`.
 
 ## Ehrlich gesagt
 
