@@ -57,7 +57,9 @@ gerade steuert.
 
 Normalerweise funktioniert LokalDesk nur im selben Netzwerk. Mit dem Häkchen
 **«Über das Internet freigeben»** baut die App einen Tunnel über Cloudflare auf, ganz ohne Konto,
-und zeigt einen Link, der von überall funktioniert. Dafür muss `cloudflared.exe` neben
+und zeigt einen Link, der von überall funktioniert. Das dauert oft ein bis zwei Minuten, weil die
+neue Adresse im Internet erst bekannt werden muss. Die App wartet so lange und zeigt den Link erst,
+wenn er wirklich geht. Dafür muss `cloudflared.exe` neben
 `LokalDesk.exe` liegen. Dieses Skript holt es von der offiziellen Stelle:
 
 ```powershell

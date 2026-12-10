@@ -10,6 +10,7 @@ using LokalDesk.Net;
 using LokalDesk.Ui;
 using LokalDesk.Server;
 using Microsoft.Win32;
+using System.Net.Http;
 
 namespace LokalDesk;
 
@@ -32,7 +33,11 @@ public partial class MainWindow : Window
         "Jetzt über das Internet freigeben?";
 
     private LanServer? _server;
+    private static readonly HttpClient TunnelProbe = new() { Timeout = TimeSpan.FromSeconds(8) };
+
     private CloudflareTunnel? _tunnel;
+    private CancellationTokenSource? _tunnelProbeStop;
+    private bool _tunnelReachable; // die Internet-Adresse wurde von aussen wirklich erreicht
     private bool _syncingInternetBox; // das Häkchen wird gerade vom Programm gesetzt, nicht von dir
     private GlobalHotkey? _hotkey;
     private ApprovalDialog? _approval;
@@ -207,11 +212,12 @@ public partial class MainWindow : Window
         if (open)
         {
             // Läuft die Internet-Freigabe, wird der Link über den Tunnel gezeigt, sonst der im LAN.
-            var publicLink = server!.PublicLinkFor(invitation!.Token);
-            var shown = invitation.Token + "|" + server.PublicHost;
+            // Der Internet-Link erscheint erst, wenn er nachweislich funktioniert.
+            var publicLink = _tunnelReachable ? server!.PublicLinkFor(invitation!.Token) : null;
+            var shown = invitation!.Token + "|" + (publicLink is null ? null : server!.PublicHost);
             if (_shownToken != shown)
             {
-                var link = publicLink ?? server.LinkFor(invitation.Token);
+                var link = publicLink ?? server!.LinkFor(invitation.Token);
                 LinkBox.Text = link;
                 PinText.Text = invitation.Pin.Insert(3, " ");
                 QrImage.Source = QrCodeImage.Create(link);
@@ -262,9 +268,11 @@ public partial class MainWindow : Window
         InternetBox.IsEnabled = _initialized && !_busy && server is not null && (idle || tunnelOn);
         InternetText.Text = !tunnelOn
             ? "Aus. LokalDesk ist nur in deinem Netzwerk erreichbar."
-            : server?.PublicHost is { } publicHost
-                ? $"An: erreichbar unter {publicHost}. Bild und Eingaben laufen über Cloudflare."
-                : "Tunnel wird aufgebaut …";
+            : server?.PublicHost is not { } publicHost
+                ? "Tunnel wird aufgebaut …"
+                : _tunnelReachable
+                    ? $"An: erreichbar unter {publicHost}. Bild und Eingaben laufen über Cloudflare."
+                    : "Tunnel steht. Die Adresse wird im Internet bekannt gemacht, das dauert oft 1 bis 2 Minuten. Der Link erscheint, sobald er funktioniert …";
         EndButton.Visibility = session is not null ? Visibility.Visible : Visibility.Collapsed;
         NewLinkButton.Visibility = session is null ? Visibility.Visible : Visibility.Collapsed;
         NewLinkButton.IsEnabled = idle && server is not null;
@@ -475,7 +483,9 @@ public partial class MainWindow : Window
             }
 
             server.SetPublicHost(host);
-            _manager.Note($"Internet-Freigabe aktiv: {host} (über Cloudflare).");
+            var stop = new CancellationTokenSource();
+            _tunnelProbeStop = stop;
+            _ = WaitUntilReachableAsync(tunnel, server, host, stop.Token);
             UpdateUi();
         });
         tunnel.Exited += () => OnUi(() =>
@@ -501,6 +511,63 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Cloudflare meldet die Adresse sofort, im Internet bekannt (DNS) ist sie aber oft erst ein
+    /// bis zwei Minuten später. Darum wird die Adresse von aussen abgefragt, bis die eigene
+    /// Fehlerseite durch den Tunnel zurückkommt. Erst dann zeigt das Fenster den Internet-Link,
+    /// und zwar mit frischem Link-Code und frischer PIN, damit die 5 Minuten nicht schon laufen.
+    /// </summary>
+    private async Task WaitUntilReachableAsync(CloudflareTunnel tunnel, LanServer server, string host, CancellationToken stop)
+    {
+        var reached = false;
+        while (!reached && !stop.IsCancellationRequested)
+        {
+            try
+            {
+                using var response = await TunnelProbe.GetAsync($"https://{host}/", HttpCompletionOption.ResponseHeadersRead, stop);
+                reached = response.StatusCode == System.Net.HttpStatusCode.NotFound; // so antwortet der eigene Server
+            }
+            catch (HttpRequestException)
+            {
+                // Name noch unbekannt oder Tunnel noch nicht verbunden.
+            }
+            catch (OperationCanceledException) when (!stop.IsCancellationRequested)
+            {
+                // Zeitüberschreitung: weiter versuchen.
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            if (!reached)
+            {
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(3), stop);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+            }
+        }
+
+        if (!reached || _closed || !ReferenceEquals(_tunnel, tunnel) || !ReferenceEquals(_server, server))
+        {
+            return;
+        }
+
+        _tunnelReachable = true;
+        _manager.Note($"Internet-Freigabe aktiv: {host} (über Cloudflare).");
+        if (_manager.Session is null && _manager.Pending is null)
+        {
+            _manager.CreateInvitation();
+        }
+
+        UpdateUi();
+    }
+
     /// <summary>Beendet den Tunnel. Danach nimmt der Server den Tunnel-Namen nicht mehr an.</summary>
     private void StopTunnel(string? logMessage)
     {
@@ -511,6 +578,9 @@ public partial class MainWindow : Window
         }
 
         _tunnel = null;
+        _tunnelReachable = false;
+        _tunnelProbeStop?.Cancel();
+        _tunnelProbeStop = null;
         _server?.SetPublicHost(null);
         tunnel.Dispose();
         if (logMessage is not null)

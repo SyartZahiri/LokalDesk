@@ -145,7 +145,11 @@ try {
   Check ((Internet-Text $main) -like 'Aus.*') "Freigabe ist beim Start aus: «$(Internet-Text $main)»"
   Check ((Tunnel-Processes).Count -eq 0) 'vor dem Einschalten läuft kein cloudflared'
   Enable-Internet $proc.Id $main
-  Check (Wait-Until { (Internet-Text $main) -like 'An: erreichbar unter *' } 45000) "Tunnel steht: «$(Internet-Text $main)»"
+  Check (Wait-Until { (Internet-Text $main) -like 'Tunnel steht.*' -or (Internet-Text $main) -like 'An: *' } 45000) 'Tunnel steht, die App wartet, bis die Adresse im Internet bekannt ist'
+  Check ((Read-Link $main) -eq $lanLink) 'solange zeigt das Fenster weiter den Link im lokalen Netzwerk'
+  $sw0 = [Diagnostics.Stopwatch]::StartNew()
+  # Cloudflare braucht für eine frische Adresse oft 1 bis 2 Minuten.
+  Check (Wait-Until { (Internet-Text $main) -like 'An: erreichbar unter *' } 300000) "Adresse erreichbar nach $([Math]::Round($sw0.Elapsed.TotalSeconds)) s: «$(Internet-Text $main)»"
   $link = Read-Link $main
   $u = [Uri]$link
   Check ($link -match '^https://[a-z0-9-]+\.trycloudflare\.com/s/[A-Za-z0-9_-]{24}$') "Fenster zeigt den Internet-Link ($($u.Host))"
@@ -153,7 +157,9 @@ try {
 
   "== Seite über das Internet"
   # Eine frische Adresse braucht manchmal einige Sekunden, bis sie überall bekannt ist.
-  Check (Wait-Until { (Http-Status $link) -eq 200 } 60000) 'Seite über den Tunnel erreichbar (200, HTTPS)'
+  Check ((Http-Status $link) -eq 200) 'Seite über den Tunnel sofort erreichbar, sobald der Link gezeigt wird (200, HTTPS)'
+  Check ((Read-Link $main) -ne $lanLink.Replace('http://', 'https://') -and ([Uri]$link).AbsolutePath -ne ([Uri]$lanLink).AbsolutePath) 'mit dem Internet-Link kamen ein frischer Link-Code und eine frische PIN'
+  $lanLink = "http://$(([Uri]$lanLink).Authority)$($u.AbsolutePath)"
   $page = Invoke-WebRequest -UseBasicParsing -Uri $link -TimeoutSec 15
   $csp = "$($page.Headers['Content-Security-Policy'])"
   Check ($csp -like "*connect-src wss://$($u.Host);*") 'Seite erlaubt nur den verschlüsselten WebSocket zum Tunnel'
@@ -226,6 +232,7 @@ $proc, $main = Start-App
 try {
   Enable-Internet $proc.Id $main
   Check (Wait-Until { (Tunnel-Processes).Count -eq 1 } 15000) 'cloudflared läuft'
+  Start-Sleep -Seconds 3
   $proc | Stop-Process -Force
   $proc.WaitForExit(5000) | Out-Null
   Check (Wait-Until { (Tunnel-Processes).Count -eq 0 } 6000) 'Windows beendet cloudflared zusammen mit LokalDesk'

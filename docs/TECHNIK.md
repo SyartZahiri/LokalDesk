@@ -103,6 +103,12 @@ Was sich ändert und was du wissen musst:
 - **Ende:** Häkchen entfernen oder LokalDesk schliessen. Windows beendet `cloudflared` zusammen mit
   LokalDesk, auch wenn LokalDesk abstürzt. Wechselst du das Netzwerk, schaltet sich die Freigabe aus.
 - LokalDesk lädt `cloudflared` nie selbst herunter und aktualisiert es nicht.
+- **Wartezeit beim Einschalten:** `cloudflared` meldet die Adresse nach wenigen Sekunden, im
+  Internet auflösbar (DNS) ist sie aber erst später. Gemessen am 10.12.2026: 31 bis 128 Sekunden.
+  Ein Link, der in dieser Zeit verschickt wird, führt zu «Seite nicht gefunden». LokalDesk ruft
+  die Adresse deshalb selbst von aussen ab und zeigt den Internet-Link erst, wenn die Antwort
+  durch den Tunnel zurückkommt. Mit dem Link kommen ein neuer Link-Code und eine neue PIN, damit
+  die 5 Minuten nicht schon während des Wartens ablaufen. Bis dahin gilt der Link im Netzwerk.
 
 Stand der Prüfung (10.12.2026, cloudflared 2026.12.0): mit einem echten Tunnel getestet. Die Seite
 kam per HTTPS, falsche PIN, richtige PIN und Bestätigung am PC funktionierten, Bild und
